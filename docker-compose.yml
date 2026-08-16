@@ -1,0 +1,17 @@
+services:
+  bot:
+    build: .
+    container_name: reja-bot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Baza konteyner ichida /data da, u serverdagi ./data papkaga bog'langan.
+      # Konteyner o'chsa/yangilansa ham rejalar shu yerda qoladi.
+      DB_PATH: /data/reja.db
+    volumes:
+      - ./data:/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

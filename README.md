@@ -86,7 +86,83 @@ Uni `ALLOWED_USER_IDS` ga yozsangiz, botdan faqat siz foydalana olasiz.
 
 ## 4-qadam: Deploy
 
-### A variant — Railway (eng oson)
+### A variant — Oracle Cloud Always Free (doimiy bepul) ⭐
+
+Oracle'ning Always Free serveri **muddatsiz bepul** — karta talab qilinadi, lekin
+Always Free chegarasida qolsangiz pul yechilmaydi. Bot uchun yagona xarajat —
+DeepSeek API (oyiga ~$0.50).
+
+**Always Free chegarasi (2026-yil iyuldan beri):** 2 Ampere A1 OCPU + 12 GB RAM,
+200 GB blok xotira. Bizning botga 1 OCPU / 6 GB dan ham kam kerak.
+
+#### 4.1. Server yaratish
+
+1. [cloud.oracle.com](https://cloud.oracle.com) → ro'yxatdan o'ting
+   (karta tekshiruv uchun, ~$1 bloklanadi va qaytariladi). Region'ni o'zingizga
+   yaqin tanlang — keyin o'zgartirib bo'lmaydi.
+2. **Compute → Instances → Create instance**
+3. Sozlamalar:
+   - **Image:** Ubuntu 24.04
+   - **Shape:** *Change shape* → **Ampere** → `VM.Standard.A1.Flex` →
+     **1 OCPU, 6 GB RAM** (chegara ichida qolamiz)
+   - **SSH keys:** *Paste public key* → kompyuteringizdagi `~/.ssh/id_ed25519.pub`
+     ichini joylashtiring
+     (kalitingiz bo'lmasa: `ssh-keygen -t ed25519` va `cat ~/.ssh/id_ed25519.pub`)
+   - **Networking:** hech narsani o'zgartirmang — botga ochiq port **kerak emas**,
+     u faqat chiquvchi ulanish ishlatadi (shu sababli xavfsizroq ham)
+4. **Create** → *Public IP address* ni nusxa oling
+
+> ⚠️ **«Out of host capacity» xatosi** — ARM serverlari tez-tez to'lib qoladi.
+> Yechim: boshqa *Availability Domain* ni tanlang, yoki bir necha soatdan keyin
+> qayta urinib ko'ring. Shoshilinch bo'lsa **Shape → AMD → `VM.Standard.E2.1.Micro`**
+> (1/8 OCPU, 1 GB RAM) ni oling — u deyarli har doim mavjud va bu botga **yetarli**.
+
+#### 4.2. Botni o'rnatish
+
+```bash
+ssh ubuntu@<SERVER_IP>
+
+git clone https://github.com/FOYDALANUVCHI/reja-bot.git
+cd reja-bot
+bash deploy/setup.sh
+```
+
+Skript Docker'ni o'rnatadi va `.env` faylini yaratadi. So'ng **chiqib qayta kiring**
+(`exit`, keyin qayta `ssh`) — docker guruhi shundan keyin kuchga kiradi.
+
+```bash
+cd reja-bot
+nano .env          # BOT_TOKEN, DEEPSEEK_API_KEY, ALLOWED_USER_IDS ni yozing
+                   # (saqlash: Ctrl+O, Enter, Ctrl+X)
+
+docker compose up -d --build
+docker compose logs -f
+```
+
+Loglarda `Bot ishga tushdi: @sizning_bot` chiqsa — tayyor. Telegramda `/start` yozing.
+
+#### 4.3. Kundalik ishlatish
+
+```bash
+docker compose logs -f          # loglarni kuzatish (chiqish: Ctrl+C)
+docker compose restart          # qayta ishga tushirish
+docker compose down             # to'xtatish
+bash deploy/update.sh           # kodni yangilash (baza saqlanadi)
+bash deploy/backup.sh           # bazani zaxiralash
+```
+
+Server qayta yuklansa bot **avtomatik ko'tariladi** (`restart: unless-stopped`).
+
+Har kuni avtomatik zaxira uchun `crontab -e` va quyidagi qatorni qo'shing:
+```
+0 3 * * * /home/ubuntu/reja-bot/deploy/backup.sh >/dev/null 2>&1
+```
+
+> 💡 Oracle uzoq ishlatilmagan **bepul** akkauntlarni to'xtatishi mumkin. Bot 24/7
+> ishlab tursa, bu muammo bo'lmaydi. Yana ishonchliroq bo'lishi uchun oyiga bir marta
+> Oracle konsoliga kirib turing.
+
+### B variant — Railway (eng oson, lekin pullik)
 
 1. Bu papkani GitHub'ga yuklang (yangi **private** repo yarating)
 2. [railway.app](https://railway.app) → **New Project → Deploy from GitHub repo**
@@ -99,11 +175,17 @@ Uni `ALLOWED_USER_IDS` ga yozsangiz, botdan faqat siz foydalana olasiz.
    DEFAULT_TZ=Asia/Tashkent
    DB_PATH=/data/reja.db
    ```
-5. ⚠️ **Muhim:** **Settings → Volumes → New Volume**, mount path: `/data`
+5. ⚠️ **Muhim:** loyiha maydonida o'ng tugma (yoki `⌘K`) → **New Volume** →
+   servisni tanlang → mount path: `/data`
    (busiz har deploy'da rejalaringiz o'chib ketadi)
 6. Deploy tugagach, botga Telegramda `/start` yozing
 
-### B variant — Fly.io (doimiy bepul limit kattaroq)
+> ⚠️ Railway'ning bepul rejasi oyiga atigi $1 kredit beradi — 24/7 botga yetmaydi.
+> Yangi akkauntga $5 sinov krediti (30 kun), keyin Hobby **$5/oy**. Sinov akkaunti
+> volume'lari kredit tugagach 30 kundan keyin **o'chiriladi** — rejalaringizni
+> yo'qotmaslik uchun oldindan Hobby'ga o'ting.
+
+### C variant — Fly.io (~$3/oy)
 
 ```bash
 fly launch --no-deploy          # app nomini kiriting
@@ -112,7 +194,12 @@ fly secrets set BOT_TOKEN="..." DEEPSEEK_API_KEY="..." ALLOWED_USER_IDS="..."
 fly deploy
 ```
 
-### C variant — o'z kompyuteringizda sinash
+### D variant — istalgan VPS (Docker bilan)
+
+Oracle bo'limidagi 4.2 va 4.3 qadamlari aynan shu tarzda ishlaydi — `deploy/setup.sh`
+har qanday Ubuntu serverda (ARM yoki x86) Docker'ni o'rnatadi.
+
+### E variant — o'z kompyuteringizda sinash
 
 ```bash
 pip install -r requirements.txt
@@ -130,7 +217,7 @@ python main.py
 | `DEEPSEEK_API_KEY` | — | **majburiy** |
 | `ALLOWED_USER_IDS` | bo'sh | vergul bilan; bo'sh = hamma foydalanadi |
 | `DEFAULT_TZ` | `Asia/Tashkent` | vaqt mintaqasi |
-| `DB_PATH` | `reja.db` | baza fayli (Railway/Fly'da `/data/reja.db`) |
+| `DB_PATH` | `reja.db` | baza fayli (Docker'da `/data/reja.db`) |
 | `MORNING_HOUR` / `MORNING_MINUTE` | `7` / `0` | ertalabki xulosa vaqti |
 | `EVENING_HOUR` / `EVENING_MINUTE` | `22` / `0` | kechqurungi tekshiruv vaqti |
 | `EVENING_ENABLED` | `1` | `0` qilsangiz kechqurun so'ramaydi |
@@ -153,7 +240,11 @@ app/ai.py            — matn → buyruq (DeepSeek API, JSON rejimi)
 app/planner.py       — reja mantiqi: to'qnashuv, surish, yo'l vaqti, bo'sh vaqt
 app/handlers.py      — Telegram xabarlari va tugmalar
 app/scheduler.py     — eslatmalar, ertalabki xulosa, kechqurungi tekshiruv
-tests/test_logic.py  — 67 ta test (AI'siz ishlaydi)
+tests/test_logic.py  — 79 ta test (haqiqiy API kerak emas)
+docker-compose.yml   — Docker bilan ishga tushirish
+deploy/setup.sh      — serverni tayyorlash (Docker o'rnatish)
+deploy/update.sh     — kodni yangilash (baza saqlanadi)
+deploy/backup.sh     — bazani zaxiralash
 ```
 
 Testlarni ishga tushirish:

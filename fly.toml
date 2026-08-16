@@ -1,0 +1,19 @@
+# Fly.io uchun. `fly launch --no-deploy` dan keyin app nomini o'zgartiring.
+app = "reja-bot"
+primary_region = "fra"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DB_PATH = "/data/reja.db"
+
+[mounts]
+  source = "reja_data"
+  destination = "/data"
+
+# Bot polling rejimida ishlaydi — HTTP servis kerak emas.
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
